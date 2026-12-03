@@ -4,3 +4,7 @@ Thumbs.db
 dist/
 node_modules/
 npm-debug.log*
+AGENTS.md
+.crush/
+.ask/
+.aider/
