@@ -1516,6 +1516,7 @@ export default {
   'sc.noMatchHint': 'Try another idea or loosen the filters (market cap, volume, sector, price).',
   'st.noStrategyOption': 'No strategy on this chart',
   'st.netProfit': 'Net profit',
+  'st.autoTune': 'Auto-tune',
   'st.closedTrades': 'Closed trades',
   'st.wonLost': '{wins} won · {losses} lost',
   'st.winRate': 'Win rate',
