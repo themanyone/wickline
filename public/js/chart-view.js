@@ -11,6 +11,7 @@ import { ShiftDragMeasure } from './shift-measure.js';
 import { BarInspector, barChange, barIndexAt, placeBox } from './bar-inspector.js';
 import { PriceAxisActions } from './price-axis-actions.js';
 import { alertLineStyle, alertAtCoordinate, ALERT_LINE_ID_PREFIX } from './alert-line-style.js';
+import { chime } from './alerts.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
 import { closeFibPanel, fibPanelId, openFibPanel } from './fib-panel.js';
 import { closeAvwapPanel, openAvwapPanel, avwapPanelId } from './avwap-panel.js';
@@ -351,6 +352,7 @@ function initSettings() {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'close') closeSettings(true);
     if (act === 'defaults') settings.view?.resetIndicator(settings.id);
+    if (act === 'maximize') settings.view?.runMaximizeProfit?.();
   });
   settings.el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('input, select, textarea, button, .ss-select-menu')) return;
@@ -1541,7 +1543,7 @@ export class ChartView {
   // --- script indicators ---------------------------------------------------------------
   addScriptEntry(inst) {
     inst.params ||= {};
-    const entry = { inst, script: true, def: null, series: [], out: null, sig: null, error: null, running: false, again: false, lastRun: 0, timer: null };
+    const entry = { inst, script: true, def: null, series: [], out: null, sig: null, error: null, running: false, again: false, lastRun: 0, timer: null, runPromise: null };
     this.live.set(inst.id, entry);
     this.runScript(entry, true);
     return entry;
@@ -1560,15 +1562,16 @@ export class ChartView {
     this.hooks.onChange?.(this);
   }
 
-  /** Runs a script indicator in the worker; repeated calls while it runs are coalesced. */
+  /** Runs a script indicator in the worker; repeated calls while it runs are coalesced.
+   * Returns a promise that resolves when the script completes (including any chained 'again' runs). */
   runScript(entry, now = false) {
-    if (!this.bars.length || this.destroyed) return;
-    if (entry.halted && !now) return; // it timed out; wait for an edit instead of retrying on every tick
-    if (entry.running) { entry.again = true; return; }
+    if (!this.bars.length || this.destroyed) return Promise.resolve();
+    if (entry.halted && !now) return Promise.resolve(); // it timed out; wait for an edit instead of retrying on every tick
+    if (entry.running) { entry.again = true; return entry.runPromise; }
     const wait = now ? 0 : Math.max(0, SCRIPT_MIN_MS - (performance.now() - entry.lastRun));
     if (wait > 0) {
       if (!entry.timer) entry.timer = setTimeout(() => { entry.timer = null; this.runScript(entry, true); }, wait);
-      return;
+      return entry.runPromise;
     }
     const script = scriptStore.get(entry.inst.scriptId);
     // A community script installed earlier on the static website must not run there: without the
@@ -1579,14 +1582,15 @@ export class ChartView {
       this.removeEntrySeries(entry);
       entry.sig = null;
       this.buildLegend();
-      return;
+      return Promise.resolve();
     }
     entry.running = true;
     entry.lastRun = performance.now();
     const times = this.bars.map((b) => b.time);
     const dataGen = this.dataGen;
     const noticeScope = JSON.stringify([script.code, entry.inst.params, this.state.symbol, this.tf.id, dataGen, times[0]]);
-    engine().run(script.code, this.bars, entry.inst.params, { tfSec: this.tf.sec, symbol: this.state.symbol, tzOffset: this.meta.tzOffset, strategy: entry.inst.strategy }, entry.inst.scriptId)
+
+    const runPromise = engine().run(script.code, this.bars, entry.inst.params, { tfSec: this.tf.sec, symbol: this.state.symbol, tzOffset: this.meta.tzOffset, strategy: entry.inst.strategy }, entry.inst.scriptId)
       .then((res) => {
         if (this.destroyed || this.live.get(entry.inst.id) !== entry) return;
         if (dataGen !== this.dataGen) { entry.again = true; return; } // computed on bars the chart no longer shows: run again
@@ -1615,6 +1619,23 @@ export class ChartView {
         entry.running = false;
         if (entry.again && !this.destroyed) { entry.again = false; this.runScript(entry); }
       });
+
+    // Chain the promise to handle 'again' runs recursively.
+    // entry.runPromise points to the current run's chained promise.
+    // When a new run starts in finally(), it updates entry.runPromise.
+    // The current chainedPromise detects this and chains to the new run.
+    const currentRun = runPromise;
+    const chainedPromise = currentRun.then(() => {
+      // If runPromise still points to this run's chainedPromise, no new run started
+      if (entry.runPromise === chainedPromise) {
+        return;
+      }
+      // A new run was started (runScript was called in finally), wait for it
+      return entry.runPromise;
+    });
+
+    entry.runPromise = chainedPromise;
+    return chainedPromise;
   }
 
   applyScriptResult(entry, res, times, forceLegend) {
@@ -3329,6 +3350,7 @@ export class ChartView {
   settingsBody(entry) {
     const { inst, def } = entry;
     const colorPlots = def.plots.filter((p) => p.editable !== false && !p.colorFn && !p.colorsArr);
+    const isStrategy = def.strategy === true;
     return `
       <div class="pop-title" id="study-settings-title">${esc(def.name)}</div>
       ${renderSettingsInputs(def.params, inst.params, { optionLabel, normalizeColorInput })}
@@ -3338,6 +3360,7 @@ export class ChartView {
         </label>`).join('')}
       ${!def.params.length && !colorPlots.length ? `<p class="pop-note">${t('chart.noSettings')}</p>` : ''}
       <div class="pop-actions">
+        ${isStrategy ? `<button class="btn-ghost" data-act="maximize">${t('st.autoTune') || 'Auto-tune'}</button>` : ''}
         <button class="btn-ghost" data-act="defaults">${t('chart.defaults')}</button>
         <button class="btn-primary" data-act="close">${t('common.done')}</button>
       </div>`;
@@ -3425,5 +3448,141 @@ export class ChartView {
     closeSettings();
     this.rebuildSeries();
     this.hooks.onChange?.(this);
+  }
+
+  async runMaximizeProfit() {
+    const allInputs = document.querySelectorAll('[id^="study-setting-"][type="number"]');
+    if (allInputs.length === 0) return;
+    const inputs = Array.from(allInputs);
+
+    const entry = this.activeStrategy();
+    if (!entry?.script) return;
+
+    // Round value to step precision to avoid floating-point issues (e.g., 4.39999999)
+    // For step=1 (integers), precision=0; for step=0.1, precision=1; etc.
+    const roundToStep = (val, step) => {
+      if (step >= 1) return Math.round(val);
+      const precision = Math.max(0, Math.round(-Math.log10(step)));
+      return Math.round(val * 10 ** precision) / 10 ** precision;
+    };
+
+    // Wait for the strategy script to finish running and return its net profit
+    const waitForProfit = async () => {
+      // Wait for the current run (and any chained 'again' runs) to complete
+      if (entry.runPromise) {
+        await entry.runPromise;
+      }
+      if (entry.report?.summary?.netProfit != null) {
+        return entry.report.summary.netProfit;
+      }
+      return -Infinity;
+    };
+
+    const initialProfit = await waitForProfit();
+
+    // Save original values
+    const originalValues = new Map(inputs.map(input => [input, input.value]));
+
+    // Track the best profit found (preferring non-zero over zero)
+    let bestProfit = initialProfit;
+    let bestValues = new Map(inputs.map(input => [input, input.value]));
+
+    // Comparison that prefers non-zero profits: non-zero > zero > negative
+    const isBetter = (a, b) => {
+      if (a === -Infinity) return false;
+      if (b === -Infinity) return true;
+      const aNonZero = a !== 0;
+      const bNonZero = b !== 0;
+      if (aNonZero !== bNonZero) return aNonZero; // prefer non-zero
+      return a > b;
+    };
+
+    // Randomize iteration order using Fisher-Yates shuffle
+    for (let i = inputs.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [inputs[i], inputs[j]] = [inputs[j], inputs[i]];
+    }
+
+    // Process each input in randomized order (greedy coordinate descent)
+    for (const input of inputs) {
+      const currentVal = parseFloat(input.value) || 0;
+      const step = parseFloat(input.step) || 1;
+      const minVal = parseFloat(input.min) || -Infinity;
+      const maxVal = parseFloat(input.max) || Infinity;
+
+      let localBestProfit = -Infinity;
+      let localBestValue = input.value;
+
+      // Try up to 20 steps from current value in both directions
+      for (let steps = 1; steps <= 20; steps++) {
+        // Try stepping up
+        const valUp = roundToStep(currentVal + steps * step, step);
+        if (valUp <= maxVal && valUp >= minVal) {
+          input.value = valUp;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          const profit = await waitForProfit();
+          if (isBetter(profit, localBestProfit)) {
+            localBestProfit = profit;
+            localBestValue = valUp;
+          }
+        }
+
+        // Try stepping down
+        const valDown = roundToStep(currentVal - steps * step, step);
+        if (valDown <= maxVal && valDown >= minVal) {
+          input.value = valDown;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          const profit = await waitForProfit();
+          if (isBetter(profit, localBestProfit)) {
+            localBestProfit = profit;
+            localBestValue = valDown;
+          }
+        }
+      }
+
+      // Fine-grained refinement: search ±5 steps around the best value found
+      for (let delta = -5; delta <= 5; delta++) {
+        if (delta === 0) continue;
+        const val = roundToStep(localBestValue + delta * step, step);
+        if (val <= maxVal && val >= minVal) {
+          input.value = val;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          const profit = await waitForProfit();
+          if (isBetter(profit, localBestProfit)) {
+            localBestProfit = profit;
+            localBestValue = val;
+          }
+        }
+      }
+
+      // Apply the best value found for this input
+      input.value = roundToStep(localBestValue, step);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      const currentProfit = await waitForProfit();
+
+      // After each input, the current combination of ALL inputs (including future
+      // ones at their current values) is a candidate. Track the best one.
+      if (isBetter(currentProfit, bestProfit)) {
+        bestProfit = currentProfit;
+        bestValues = new Map(inputs.map(inp => [inp, inp.value]));
+      }
+    }
+
+    // Apply the overall best combination found
+    if (isBetter(bestProfit, initialProfit)) {
+      for (const [input, value] of bestValues) {
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await waitForProfit();
+    } else {
+      // Restore original values
+      for (const [input, value] of originalValues) {
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await waitForProfit();
+    }
+    chime();
   }
 }
