@@ -2919,20 +2919,23 @@ export class ChartView {
 
   async runMaximizeProfit() {
     const allInputs = document.querySelectorAll('[id^="study-setting-"][type="number"]');
-    if (allInputs.length === 0) {
-      console.log('No matching inputs found.');
-      return;
-    }
+    if (allInputs.length === 0) return;
     const inputs = Array.from(allInputs);
 
     // Save original values in DOM order (before any randomization/modification)
     const originalValues = inputs.map(input => input.value);
 
-    // Randomize iteration order using Fisher-Yates shuffle
-    for (let i = inputs.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [inputs[i], inputs[j]] = [inputs[j], inputs[i]];
-    }
+    // Read profit from the chart's active strategy live execution
+    const readProfit = async () => {
+      await new Promise(resolve => setTimeout(resolve, 200));
+      const entry = this.activeStrategy();
+      if (entry?.report?.summary?.netProfit != null) {
+        return entry.report.summary.netProfit;
+      }
+      return -Infinity;
+    };
+
+    const initialProfit = await readProfit();
 
     // Round value to step precision to avoid floating-point issues (e.g., 4.39999999)
     const roundToStep = (val, step) => {
@@ -2940,15 +2943,15 @@ export class ChartView {
       return Math.round(val * 10 ** precision) / 10 ** precision;
     };
 
-    // Wait a brief moment after dispatching input event for UI to update profit
-    async function readProfit() {
-      await new Promise(resolve => setTimeout(resolve, 100));
-      const el = document.querySelector('div.st-kpi > b.up');
-      return el ? parseFloat(el.innerText) : -Infinity;
-    }
+    // Track the globally best combination of ALL input values
+    let globalBestProfit = initialProfit;
+    let globalBestValues = [...originalValues];
 
-    let globalBestProfit = -Infinity;
-    let globalBestInput = null;
+    // Randomize iteration order using Fisher-Yates shuffle
+    for (let i = inputs.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [inputs[i], inputs[j]] = [inputs[j], inputs[i]];
+    }
 
     // Process each input in randomized order
     for (const input of inputs) {
@@ -2972,6 +2975,10 @@ export class ChartView {
             bestProfit = profit;
             bestValue = valUp;
           }
+          if (profit > globalBestProfit) {
+            globalBestProfit = profit;
+            globalBestValues = inputs.map(inp => inp.value);
+          }
         }
 
         // Try stepping down
@@ -2984,28 +2991,50 @@ export class ChartView {
             bestProfit = profit;
             bestValue = valDown;
           }
+          if (profit > globalBestProfit) {
+            globalBestProfit = profit;
+            globalBestValues = inputs.map(inp => inp.value);
+          }
+        }
+      }
+
+      // Fine-grained refinement: search ±5 steps around the best value found
+      for (let delta = -5; delta <= 5; delta++) {
+        if (delta === 0) continue;
+        const val = roundToStep(bestValue + delta * step, step);
+        if (val <= maxVal && val >= minVal) {
+          input.value = val;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          const profit = await readProfit();
+          if (profit > bestProfit) {
+            bestProfit = profit;
+            bestValue = val;
+          }
+          if (profit > globalBestProfit) {
+            globalBestProfit = profit;
+            globalBestValues = inputs.map(inp => inp.value);
+          }
         }
       }
 
       // Apply the best value found for this input
       input.value = roundToStep(bestValue, step);
       input.dispatchEvent(new Event('input', { bubbles: true }));
-
-      // Check profit after applying best value for this input
-      const profit = await readProfit();
-      if (profit > globalBestProfit) {
-        globalBestProfit = profit;
-        globalBestInput = input;
-      }
     }
 
-    // The best value for the globally best input is already applied above
-    // Dispatch event to ensure UI registers the final change
-    if (globalBestInput) {
-      globalBestInput.dispatchEvent(new Event('input', { bubbles: true }));
+    // After all inputs processed, restore the globally best combination
+    if (globalBestProfit > initialProfit) {
+      inputs.forEach((input, i) => {
+        input.value = globalBestValues[i];
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await readProfit();
+    } else {
+      inputs.forEach((input, i) => {
+        input.value = originalValues[i];
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await readProfit();
     }
-
-    // Output original values in original DOM order, separated by spaces
-    console.log(originalValues.join(' '));
   }
 }
