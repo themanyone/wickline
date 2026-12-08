@@ -1636,6 +1636,7 @@ export default {
   'sc.noMatch': 'Nenhuma ação corresponde',
   'sc.noMatchHint': 'Tente outra ideia ou afrouxe os filtros (valor de mercado, volume, setor, preço).',
   'st.noStrategyOption': 'Nenhuma estratégia neste gráfico',
+  'st.autoTune': 'Ajuste automático',
   'st.netProfit': 'Lucro líquido',
   'st.closedTrades': 'Operações encerradas',
   'st.wonLost': '{wins} ganhas · {losses} perdidas',
