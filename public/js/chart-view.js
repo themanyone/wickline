@@ -2966,7 +2966,7 @@ export class ChartView {
 
     // Read profit from the chart's active strategy live execution
     const readProfit = async () => {
-      await new Promise(resolve => setTimeout(resolve, 200));
+      await new Promise(resolve => setTimeout(resolve, 300));
       const entry = this.activeStrategy();
       if (entry?.report?.summary?.netProfit != null) {
         return entry.report.summary.netProfit;
