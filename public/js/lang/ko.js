@@ -1513,6 +1513,7 @@ export default {
   'sc.noMatch': '조건에 맞는 종목이 없습니다',
   'sc.noMatchHint': '다른 아이디어를 고르거나 필터를 완화해 보세요 (시가총액, 거래량, 섹터, 가격).',
   'st.noStrategyOption': '이 차트에 전략 없음',
+  'st.autoTune': '자동 튜닝',
   'st.netProfit': '순이익',
   'st.closedTrades': '청산 거래',
   'st.wonLost': '{wins}승 · {losses}패',

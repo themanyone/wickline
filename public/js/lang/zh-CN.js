@@ -1513,6 +1513,7 @@ export default {
   'sc.noMatch': '没有符合条件的股票',
   'sc.noMatchHint': '换个选股思路，或放宽筛选条件（市值、成交量、行业、价格）。',
   'st.noStrategyOption': '此图表没有策略',
+  'st.autoTune': '自动调优',
   'st.netProfit': '净利润',
   'st.closedTrades': '已平仓交易',
   'st.wonLost': '盈 {wins} · 亏 {losses}',

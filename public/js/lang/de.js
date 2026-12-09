@@ -1513,6 +1513,7 @@ export default {
   'sc.noMatch': 'Keine Aktien gefunden',
   'sc.noMatchHint': 'Probier eine andere Idee oder lockere die Filter (Marktkapitalisierung, Volumen, Sektor, Preis).',
   'st.noStrategyOption': 'Keine Strategie in diesem Chart',
+  'st.autoTune': 'Auto-Optimierung',
   'st.netProfit': 'Nettogewinn',
   'st.closedTrades': 'Geschlossene Trades',
   'st.wonLost': '{wins} gewonnen · {losses} verloren',

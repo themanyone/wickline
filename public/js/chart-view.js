@@ -2961,9 +2961,6 @@ export class ChartView {
     if (allInputs.length === 0) return;
     const inputs = Array.from(allInputs);
 
-    // Save original values in DOM order (before any randomization/modification)
-    const originalValues = inputs.map(input => input.value);
-
     // Read profit from the chart's active strategy live execution
     const readProfit = async () => {
       await new Promise(resolve => setTimeout(resolve, 300));
@@ -2977,14 +2974,19 @@ export class ChartView {
     const initialProfit = await readProfit();
 
     // Round value to step precision to avoid floating-point issues (e.g., 4.39999999)
+    // For step=1 (integers), precision=0; for step=0.1, precision=1; etc.
     const roundToStep = (val, step) => {
-      const precision = Math.max(0, -Math.floor(Math.log10(step)) + 1);
+      if (step >= 1) return Math.round(val);
+      const precision = Math.max(0, Math.round(-Math.log10(step)));
       return Math.round(val * 10 ** precision) / 10 ** precision;
     };
 
+    // Save original values paired with their input elements (order doesn't matter)
+    const originalValues = new Map(inputs.map(input => [input, input.value]));
+
     // Track the globally best combination of ALL input values
     let globalBestProfit = initialProfit;
-    let globalBestValues = [...originalValues];
+    let globalBestValues = new Map(inputs.map(input => [input, input.value]));
 
     // Randomize iteration order using Fisher-Yates shuffle
     for (let i = inputs.length - 1; i > 0; i--) {
@@ -3016,7 +3018,7 @@ export class ChartView {
           }
           if (profit > globalBestProfit) {
             globalBestProfit = profit;
-            globalBestValues = inputs.map(inp => inp.value);
+            globalBestValues = new Map(inputs.map(inp => [inp, inp.value]));
           }
         }
 
@@ -3032,7 +3034,7 @@ export class ChartView {
           }
           if (profit > globalBestProfit) {
             globalBestProfit = profit;
-            globalBestValues = inputs.map(inp => inp.value);
+            globalBestValues = new Map(inputs.map(inp => [inp, inp.value]));
           }
         }
       }
@@ -3051,7 +3053,7 @@ export class ChartView {
           }
           if (profit > globalBestProfit) {
             globalBestProfit = profit;
-            globalBestValues = inputs.map(inp => inp.value);
+            globalBestValues = new Map(inputs.map(inp => [inp, inp.value]));
           }
         }
       }
@@ -3061,18 +3063,19 @@ export class ChartView {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    // After all inputs processed, restore the globally best combination
+    // After all inputs processed, apply the globally best combination if it beats initial
     if (globalBestProfit > initialProfit) {
-      inputs.forEach((input, i) => {
-        input.value = globalBestValues[i];
+      for (const [input, value] of globalBestValues) {
+        input.value = value;
         input.dispatchEvent(new Event('input', { bubbles: true }));
-      });
+      }
       await readProfit();
     } else {
-      inputs.forEach((input, i) => {
-        input.value = originalValues[i];
+      // Restore original values
+      for (const [input, value] of originalValues) {
+        input.value = value;
         input.dispatchEvent(new Event('input', { bubbles: true }));
-      });
+      }
       await readProfit();
     }
   }

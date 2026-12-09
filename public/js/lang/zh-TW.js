@@ -1513,6 +1513,7 @@ export default {
   'sc.noMatch': '沒有符合條件的股票',
   'sc.noMatchHint': '換個選股條件，或放寬篩選條件（市值、成交量、產業、價格）。',
   'st.noStrategyOption': '此圖表沒有策略',
+  'st.autoTune': '自動調優',
   'st.netProfit': '淨利',
   'st.closedTrades': '已平倉交易',
   'st.wonLost': '勝 {wins} · 負 {losses}',

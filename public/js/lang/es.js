@@ -1513,6 +1513,7 @@ export default {
   'sc.noMatch': 'Ninguna acción coincide',
   'sc.noMatchHint': 'Prueba otra idea o relaja los filtros (capitalización, volumen, sector, precio).',
   'st.noStrategyOption': 'No hay estrategia en este gráfico',
+  'st.autoTune': 'Auto-ajuste',
   'st.netProfit': 'Beneficio neto',
   'st.closedTrades': 'Operaciones cerradas',
   'st.wonLost': '{wins} ganadas · {losses} perdidas',

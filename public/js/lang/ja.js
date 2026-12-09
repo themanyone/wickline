@@ -1513,6 +1513,7 @@ export default {
   'sc.noMatch': '該当する銘柄はありません',
   'sc.noMatchHint': '別の条件を選ぶか、フィルター（時価総額、出来高、セクター、株価）を緩めてください。',
   'st.noStrategyOption': 'このチャートにストラテジーはありません',
+  'st.autoTune': '自動調整',
   'st.netProfit': '純利益',
   'st.closedTrades': '決済済み取引',
   'st.wonLost': '勝ち{wins} · 負け{losses}',
