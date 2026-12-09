@@ -61,6 +61,7 @@ export const PAGE_CONNECT_SRC = [
   'https://www.okx.com', 'https://aws.okx.com', 'wss://ws.okx.com:8443',
   'https://api.twelvedata.com', 'wss://streamer.finance.yahoo.com',
   'https://raw.githubusercontent.com', 'https://api.github.com',
+  'https://static.cloudflareinsights.com',
 ];
 
 // The app page: scripts only from the app itself (no inline code, no eval), connections only to
@@ -69,7 +70,7 @@ export const PAGE_CONNECT_SRC = [
 // The page served from here gets both, and the stricter one wins.
 export const PAGE_CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
   "worker-src 'self'",
   "style-src 'self' 'unsafe-inline'", // style="" attributes, and the chart library adds a <style>
   "img-src 'self' data:",
@@ -117,6 +118,15 @@ async function yahooGet(pathAndQuery, ttlMs) {
   // Yahoo rate-limits bursts; serve the last good copy rather than failing.
   if (hit && lastErr.status !== 404) return hit.data;
   throw lastErr;
+}
+
+async function binanceFuturesTicker24(symbol) {
+  const r = await fetch(`https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=${symbol}`, {
+    headers: { 'User-Agent': UA, Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) throw new Error(`Binance Futures HTTP ${r.status}`);
+  return r.json();
 }
 
 // Timeframe → Yahoo request settings: yahooPlan() in public/js/timeframes.js. Any timeframe works:
@@ -1389,6 +1399,16 @@ async function handleApi(url, req, res) {
     if (url.pathname === '/api/yahoo/search') {
       const q = (p.get('q') || '').trim();
       return sendJson(res, 200, q ? await yahooSearch(q) : []);
+    }
+    if (url.pathname === '/api/binance/futures/ticker24') {
+      const symbols = (p.get('symbols') || '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).slice(0, 200);
+      if (!symbols.length) return sendJson(res, 400, { error: 'symbols required' });
+      try {
+        const rows = await Promise.all(symbols.map((s) => binanceFuturesTicker24(s)));
+        return sendJson(res, 200, rows.filter(Boolean));
+      } catch (e) {
+        return sendJson(res, 502, { error: e.message || String(e) });
+      }
     }
     return sendJson(res, 404, { error: 'Not found' });
   } catch (e) {

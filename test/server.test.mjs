@@ -38,7 +38,7 @@ await test('the app page has a Content-Security-Policy, and index.html the same 
   assert.ok(html.indexOf(meta) < html.search(/<script|<link/), 'the <meta> comes before any script or stylesheet');
   const parse = (p) => Object.fromEntries(p.split(';').map((d) => d.trim().split(/\s+/)).filter((d) => d[0]).map(([k, ...v]) => [k, v]));
   const h = parse(header), m = parse(meta);
-  assert.deepEqual(h['script-src'], ["'self'"]);
+  assert.deepEqual(h['script-src'], ["'self'", 'https://static.cloudflareinsights.com']);
   // The same directives, except frame-ancestors (a <meta> can't set it) and a wider connect-src
   // (a static copy may use any https: server, or a local one).
   for (const k of Object.keys(h)) if (k !== 'connect-src' && k !== 'frame-ancestors') assert.deepEqual(m[k], h[k], k);

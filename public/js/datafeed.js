@@ -1084,9 +1084,21 @@ export class QuoteStream {
 
   startBinance(src, tickers, gen) {
     const cfg = BINANCE[src];
-    const snapshot = src === 'BINANCE'
-      ? binanceGet(src, `${cfg.ticker24}?type=MINI&symbols=${encodeURIComponent(JSON.stringify(tickers))}`)
-      : Promise.all(tickers.map((t) => binanceGet(src, `${cfg.ticker24}?symbol=${t}`).catch(() => null)));
+    let snapshot;
+    if (src === 'BINANCE') {
+      snapshot = binanceGet(src, `${cfg.ticker24}?type=MINI&symbols=${encodeURIComponent(JSON.stringify(tickers))}`);
+    } else if (src === 'BINANCEF') {
+      // Use server proxy for futures ticker24 to avoid CORS issues
+      snapshot = dataMode().then((mode) => {
+        if (mode === 'server') {
+          return getJson(apiUrl(`api/binance/futures/ticker24?symbols=${encodeURIComponent(tickers.join(','))}`));
+        }
+        // Fallback to direct (will fail CORS on static site)
+        return Promise.all(tickers.map((t) => binanceGet(src, `${cfg.ticker24}?symbol=${t}`).catch(() => null)));
+      });
+    } else {
+      snapshot = Promise.all(tickers.map((t) => binanceGet(src, `${cfg.ticker24}?symbol=${t}`).catch(() => null)));
+    }
     snapshot.then((rows) => {
       if (gen !== this.gen) return;
       for (const r of rows || []) if (r) this.emit(`${src}:${r.symbol}`, +r.lastPrice, +r.openPrice);
