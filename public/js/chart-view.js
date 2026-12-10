@@ -11,6 +11,7 @@ import { ShiftDragMeasure } from './shift-measure.js';
 import { BarInspector, barChange, barIndexAt, placeBox } from './bar-inspector.js';
 import { PriceAxisActions } from './price-axis-actions.js';
 import { alertLineStyle, alertAtCoordinate, ALERT_LINE_ID_PREFIX } from './alert-line-style.js';
+import { chime } from './alerts.js';
 import { applyEntryVisibility, isHidden, setHiddenFlag, syncMarkers } from './entry-visibility.js';
 import { closeFibPanel, fibPanelId, openFibPanel } from './fib-panel.js';
 import { closeAvwapPanel, openAvwapPanel, avwapPanelId } from './avwap-panel.js';
@@ -3092,5 +3093,6 @@ export class ChartView {
       }
       await readProfit();
     }
+    chime();
   }
 }
