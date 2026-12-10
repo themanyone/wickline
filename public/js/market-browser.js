@@ -173,6 +173,15 @@ export class MarketBrowser {
       void price.offsetWidth;
       price.classList.add(next.price > old ? 'flash-up' : 'flash-down');
     }
+    if (r && Number.isFinite(next.change)) {
+      r.price = next.price;
+      r.change = next.change;
+      r.precision = next.precision ?? r.precision;
+      if ((this.sort === 'gainers' || this.sort === 'losers') && !this._resortScheduled) {
+        this._resortScheduled = true;
+        requestAnimationFrame(() => { this._resortScheduled = false; this.view.sort(SORTS[this.sort]); this.render(); });
+      }
+    }
   }
 
   /**

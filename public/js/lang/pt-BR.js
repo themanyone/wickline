@@ -286,6 +286,7 @@ export default {
   'app.wl.added': '{ticker} adicionado à lista de ativos',
   'app.wl.removed': '{ticker} removido da lista de ativos',
   'app.wl.addSection': 'Adicionar seção',
+  'app.wl.sort': 'Ordenar',
   'wl.newSection': 'Nova seção',
   'wl.collapse': 'Recolher ou expandir',
   'wl.renameHint': 'Clique duas vezes para renomear; arraste para mover',

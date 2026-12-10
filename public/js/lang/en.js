@@ -288,6 +288,7 @@ export default {
   'app.wl.added': 'Added {ticker} to watchlist',
   'app.wl.removed': 'Removed {ticker} from watchlist',
   'app.wl.addSection': 'Add section',
+  'app.wl.sort': 'Sort',
   'wl.newSection': 'New section',
   'wl.collapse': 'Collapse or expand',
   'wl.renameHint': 'Double-click to rename, drag to move',

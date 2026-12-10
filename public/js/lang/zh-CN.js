@@ -286,6 +286,7 @@ export default {
   'app.wl.added': '已将 {ticker} 加入自选列表',
   'app.wl.removed': '已将 {ticker} 移出自选列表',
   'app.wl.addSection': '添加分组',
+  'app.wl.sort': '排序',
   'wl.newSection': '新分组',
   'wl.collapse': '折叠或展开',
   'wl.renameHint': '双击重命名，拖动可移动',

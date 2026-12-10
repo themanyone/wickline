@@ -579,7 +579,7 @@ body.popout .hide-popout { display: none; }
   border: 1px solid var(--panel-2); border-radius: var(--radius); font: inherit;
 }
 .mk-filter:focus { outline: none; border-color: var(--accent); }
-.mk-sort { height: 30px; background-color: var(--panel-2); }
+.mk-sort, .wl-sort { height: 30px; background-color: var(--panel-2); }
 .mk-sector { flex: 1; min-width: 0; height: 28px; background-color: var(--panel-2); font-size: 12px; }
 .mk-count { margin-left: auto; font-size: 12px; white-space: nowrap; }
 .mk-rows { position: relative; }

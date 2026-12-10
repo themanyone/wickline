@@ -286,6 +286,7 @@ export default {
   'app.wl.added': '{ticker}をウォッチリストに追加しました',
   'app.wl.removed': '{ticker}をウォッチリストから削除しました',
   'app.wl.addSection': 'セクションを追加',
+  'app.wl.sort': '並べ替え',
   'wl.newSection': '新しいセクション',
   'wl.collapse': '折りたたむ／展開する',
   'wl.renameHint': 'ダブルクリックで名前を変更、ドラッグで移動',

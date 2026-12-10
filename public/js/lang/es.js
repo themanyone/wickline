@@ -286,6 +286,7 @@ export default {
   'app.wl.added': '{ticker} añadido a la lista de seguimiento',
   'app.wl.removed': '{ticker} quitado de la lista de seguimiento',
   'app.wl.addSection': 'Añadir sección',
+  'app.wl.sort': 'Ordenar',
   'wl.newSection': 'Nueva sección',
   'wl.collapse': 'Contraer o expandir',
   'wl.renameHint': 'Doble clic para renombrar; arrastra para mover',

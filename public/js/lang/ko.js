@@ -286,6 +286,7 @@ export default {
   'app.wl.added': '관심종목에 {ticker} 추가됨',
   'app.wl.removed': '관심종목에서 {ticker} 제거됨',
   'app.wl.addSection': '섹션 추가',
+  'app.wl.sort': '정렬',
   'wl.newSection': '새 섹션',
   'wl.collapse': '접기 또는 펼치기',
   'wl.renameHint': '더블클릭하여 이름 변경, 드래그하여 이동',

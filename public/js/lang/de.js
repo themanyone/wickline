@@ -286,6 +286,7 @@ export default {
   'app.wl.added': '{ticker} zur Watchlist hinzugefügt',
   'app.wl.removed': '{ticker} aus der Watchlist entfernt',
   'app.wl.addSection': 'Abschnitt hinzufügen',
+  'app.wl.sort': 'Sortieren',
   'wl.newSection': 'Neuer Abschnitt',
   'wl.collapse': 'Ein- oder ausklappen',
   'wl.renameHint': 'Doppelklick zum Umbenennen, ziehen zum Verschieben',
