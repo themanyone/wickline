@@ -100,3 +100,35 @@ export async function copyText(text, focus) {
     return ok;
   }
 }
+
+/** Strategy settings store: persists params per (scriptId, symbol, timeframe). */
+const STRATEGY_SETTINGS_PREFIX = 'strategySettings';
+
+export const strategySettingsStore = {
+  /** Get saved settings for a script on a specific symbol/timeframe. */
+  get(scriptId, symbol, tf) {
+    const key = `${STRATEGY_SETTINGS_PREFIX}.${scriptId}.${symbol}.${tf}`;
+    return store.get(key, null);
+  },
+  /** Save settings for a script on a specific symbol/timeframe. */
+  set(scriptId, symbol, tf, params) {
+    const key = `${STRATEGY_SETTINGS_PREFIX}.${scriptId}.${symbol}.${tf}`;
+    store.set(key, params);
+  },
+};
+
+/** Built-in indicator settings store: persists params per (type, symbol, timeframe). */
+const INDICATOR_SETTINGS_PREFIX = 'indicatorSettings';
+
+export const indicatorSettingsStore = {
+  /** Get saved settings for an indicator type on a specific symbol/timeframe. */
+  get(type, symbol, tf) {
+    const key = `${INDICATOR_SETTINGS_PREFIX}.${type}.${symbol}.${tf}`;
+    return store.get(key, null);
+  },
+  /** Save settings for an indicator type on a specific symbol/timeframe. */
+  set(type, symbol, tf, params) {
+    const key = `${INDICATOR_SETTINGS_PREFIX}.${type}.${symbol}.${tf}`;
+    store.set(key, params);
+  },
+};
