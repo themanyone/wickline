@@ -24,7 +24,7 @@ import { LIMITS, coerceParams, normalizeColorInput, safeColor, validInputKey } f
 import { positionSettingsPanel, readSettingsInput, renderSettingsInputs, settingsKeydown, settingsLayout } from './script-settings.js';
 import { ScriptDrawings } from './script-drawings.js';
 import { collectScriptNotices } from './script-notices.js';
-import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma, store } from './util.js';
+import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma, store, strategySettingsStore } from './util.js';
 import { t, lang, locale } from './i18n.js';
 import { createTemplates, drawingStyleOf, stylePatch } from './templates.js';
 import { savedListHtml, bindSavedList, openPopover, closePopover, popoverOpen } from './saved-list.js';
@@ -297,7 +297,16 @@ export function scriptDef(res) {
 // Indicator settings popover (one shared element for all charts)
 // ---------------------------------------------------------------------------
 
-const settings = { el: null, view: null, id: null, anchor: null, pos: null, drag: null };
+const settings = { el: null, view: null, id: null, anchor: null, pos: null, drag: null, saveTimer: null };
+
+function flushStrategySettingsSave() {
+  if (settings.view && settings.id) {
+    const entry = settings.view.live.get(settings.id);
+    if (entry?.script && entry.inst.scriptId && settings.view.state?.symbol && settings.view.state?.tf) {
+      strategySettingsStore.set(entry.inst.scriptId, settings.view.state.symbol, settings.view.state.tf, entry.inst.params);
+    }
+  }
+}
 
 function initSettings() {
   if (settings.el) return;
@@ -354,6 +363,7 @@ function initSettings() {
 }
 
 export function closeSettings(restoreFocus = false) {
+  flushStrategySettingsSave();
   if (settings.el) settings.el.hidden = true;
   if (restoreFocus && settings.anchor?.isConnected) settings.anchor.focus();
   settings.view = null;
@@ -1204,6 +1214,13 @@ export class ChartView {
     inst.params ||= {};
     const entry = { inst, script: true, def: null, series: [], out: null, sig: null, error: null, running: false, again: false, lastRun: 0, timer: null };
     this.live.set(inst.id, entry);
+    // Restore saved settings for this script on current symbol/timeframe
+    if (inst.scriptId) {
+      const saved = strategySettingsStore.get(inst.scriptId, this.state.symbol, this.state.tf);
+      if (saved && typeof saved === 'object') {
+        Object.assign(inst.params, saved);
+      }
+    }
     this.runScript(entry, true);
     return entry;
   }
@@ -1441,6 +1458,7 @@ export class ChartView {
   setActiveStrategy(id) {
     if (!this.live.get(id)?.def?.strategy || id === this.activeStrategy()?.inst.id) return;
     this.state.activeStrategy = id;
+    this.restoreStrategySettings();
     this.applyStrategyFocus();
     this.buildLegend();
     this.hooks.onChange?.(this);
@@ -1541,6 +1559,7 @@ export class ChartView {
   setSymbol(full) {
     if (full === this.state.symbol) return;
     this.state.symbol = full;
+    this.restoreStrategySettings();
     this.load();
     this.hooks.onSymbol?.(this, full);
   }
@@ -1550,8 +1569,28 @@ export class ChartView {
     const id = tfIdOf(tf);
     if (!id || id === this.state.tf) return;
     this.state.tf = id;
+    this.restoreStrategySettings();
     this.load();
     this.hooks.onTimeframe?.(this, id);
+  }
+
+  /** Restore saved strategy settings for ALL strategies on the current symbol/timeframe. */
+  restoreStrategySettings() {
+    for (const entry of this.strategies()) {
+      if (!entry.script || !entry.inst.scriptId) continue;
+      const saved = strategySettingsStore.get(entry.inst.scriptId, this.state.symbol, this.state.tf);
+      if (saved && typeof saved === 'object' && entry.def?.params) {
+        // Merge saved params with current (saved takes precedence for known keys)
+        for (const p of entry.def.params) {
+          if (Object.hasOwn(saved, p.key)) {
+            entry.inst.params[p.key] = saved[p.key];
+          }
+        }
+        // Update legend label to reflect restored params
+        const name = entry.row?.querySelector('.lg-name');
+        if (name) name.textContent = this.entryLabel(entry);
+      }
+    }
   }
 
   setChartType(type) {

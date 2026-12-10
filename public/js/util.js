@@ -83,3 +83,19 @@ export function withAlpha(hex, a) {
   const n = parseInt(h, 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 }
+
+/** Strategy settings store: persists params per (scriptId, symbol, timeframe). */
+const STRATEGY_SETTINGS_PREFIX = 'strategySettings';
+
+export const strategySettingsStore = {
+  /** Get saved settings for a script on a specific symbol/timeframe. */
+  get(scriptId, symbol, tf) {
+    const key = `${STRATEGY_SETTINGS_PREFIX}.${scriptId}.${symbol}.${tf}`;
+    return store.get(key, null);
+  },
+  /** Save settings for a script on a specific symbol/timeframe. */
+  set(scriptId, symbol, tf, params) {
+    const key = `${STRATEGY_SETTINGS_PREFIX}.${scriptId}.${symbol}.${tf}`;
+    store.set(key, params);
+  },
+};
