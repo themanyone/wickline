@@ -24,7 +24,7 @@ import { LIMITS, coerceParams, normalizeColorInput, safeColor, validInputKey } f
 import { positionSettingsPanel, readSettingsInput, renderSettingsInputs, settingsKeydown, settingsLayout } from './script-settings.js';
 import { ScriptDrawings } from './script-drawings.js';
 import { collectScriptNotices } from './script-notices.js';
-import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma, store, strategySettingsStore } from './util.js';
+import { esc, formatNumber, formatVolume, uid, withAlpha, fixed, decimalComma, store, strategySettingsStore, indicatorSettingsStore } from './util.js';
 import { t, lang, locale } from './i18n.js';
 import { createTemplates, drawingStyleOf, stylePatch } from './templates.js';
 import { savedListHtml, bindSavedList, openPopover, closePopover, popoverOpen } from './saved-list.js';
@@ -299,11 +299,15 @@ export function scriptDef(res) {
 
 const settings = { el: null, view: null, id: null, anchor: null, pos: null, drag: null, saveTimer: null };
 
-function flushStrategySettingsSave() {
+function flushSettingsSave() {
   if (settings.view && settings.id) {
     const entry = settings.view.live.get(settings.id);
-    if (entry?.script && entry.inst.scriptId && settings.view.state?.symbol && settings.view.state?.tf) {
-      strategySettingsStore.set(entry.inst.scriptId, settings.view.state.symbol, settings.view.state.tf, entry.inst.params);
+    if (entry && settings.view.state?.symbol && settings.view.state?.tf) {
+      if (entry.script && entry.inst.scriptId) {
+        strategySettingsStore.set(entry.inst.scriptId, settings.view.state.symbol, settings.view.state.tf, entry.inst.params);
+      } else if (!entry.script && entry.inst.type) {
+        indicatorSettingsStore.set(entry.inst.type, settings.view.state.symbol, settings.view.state.tf, entry.inst.params);
+      }
     }
   }
 }
@@ -363,7 +367,7 @@ function initSettings() {
 }
 
 export function closeSettings(restoreFocus = false) {
-  flushStrategySettingsSave();
+  flushSettingsSave();
   if (settings.el) settings.el.hidden = true;
   if (restoreFocus && settings.anchor?.isConnected) settings.anchor.focus();
   settings.view = null;
@@ -1193,6 +1197,11 @@ export class ChartView {
   addBuiltinEntry(inst) {
     const def = INDICATORS[inst.type];
     inst.params = coerceParams(inst.params, def.params); // defaults for missing ones, each as its declared type
+    // Restore saved settings for this indicator type on current symbol/timeframe
+    const saved = indicatorSettingsStore.get(inst.type, this.state.symbol, this.state.tf);
+    if (saved && typeof saved === 'object') {
+      Object.assign(inst.params, saved);
+    }
     const entry = { inst, def, series: [], out: null };
     this.createEntrySeries(entry);
     this.live.set(inst.id, entry);
@@ -2932,6 +2941,11 @@ export class ChartView {
       const current = Object.hasOwn(entry.inst.params, spec.key) ? entry.inst.params[spec.key] : undefined;
       if (v === undefined || v === (current ?? spec.def)) return;
       entry.inst.params[spec.key] = v;
+      // Persist built-in indicator settings per (type, symbol, timeframe)
+      if (!entry.script) {
+        indicatorSettingsStore.set(entry.inst.type, this.state.symbol, 
+        this.state.tf, entry.inst.params);
+      }
       if (this.bars.length) this.computeAndSet(entry);
       const name = entry.row?.querySelector('.lg-name');
       if (name) name.textContent = this.entryLabel(entry);

@@ -99,3 +99,19 @@ export const strategySettingsStore = {
     store.set(key, params);
   },
 };
+
+/** Built-in indicator settings store: persists params per (type, symbol, timeframe). */
+const INDICATOR_SETTINGS_PREFIX = 'indicatorSettings';
+
+export const indicatorSettingsStore = {
+  /** Get saved settings for an indicator type on a specific symbol/timeframe. */
+  get(type, symbol, tf) {
+    const key = `${INDICATOR_SETTINGS_PREFIX}.${type}.${symbol}.${tf}`;
+    return store.get(key, null);
+  },
+  /** Save settings for an indicator type on a specific symbol/timeframe. */
+  set(type, symbol, tf, params) {
+    const key = `${INDICATOR_SETTINGS_PREFIX}.${type}.${symbol}.${tf}`;
+    store.set(key, params);
+  },
+};
