@@ -849,7 +849,7 @@ export class ChartView {
       if (!p || this.replayPick) return;
       const pencil = this.drawings.tool === 'pencil';
       if (!pencil && !p.pane && this.beginPaperDrag(p, e)) return;
-      if (!(pencil ? this.drawings.beginStroke(p.x, p.y, p.pane) : this.drawings.beginDrag(p.x, p.y, p.pane))) return;
+      if (!(pencil ? this.drawings.beginStroke(p.x, p.y, p.pane) : this.drawings.beginDrag(p.x, p.y, p.pane, e.ctrlKey || e.metaKey))) return;
       this.chart.applyOptions({ handleScroll: false, handleScale: false });
       const move = (ev) => {
         if (!pencil) { const q = this.paneCoords(ev, true, p.pane); if (q) this.drawings.dragMove(q.x, q.y, ev.shiftKey); return; }
